@@ -1,300 +1,204 @@
-# ==============================================================================
-# 一、基础监听与全局行为
-# ==============================================================================
-
-# 混合代理端口。注意：Clash Verge 会在「设置 → 端口」里覆盖此值，改这里不生效，要改去界面改。
-mixed-port: 7897
-
-# 是否允许局域网内其它设备连入本机代理端口。
-allow-lan: false
-
-# 代理端口绑定的网卡地址。127.0.0.1 = 只监听回环，外网不可达。
+# 代理端口绑定地址
 bind-address: 127.0.0.1
 
-# 运行模式：rule（按规则分流）/ global（全部走同一节点）/ direct（全部直连）。
-mode: rule
-
-# 日志详细程度：silent / error / warning / info / debug。
-log-level: silent
-
-# 是否启用 IPv6 转发。与 dns.ipv6 保持一致，避免 AAAA 查询白等超时。
-ipv6: false
-
-# 统一延迟口径：测速结果减去 TCP 握手前的 DNS 时间，让不同节点可公平比较。
-unified-delay: true
-
-# TCP 并发：DNS 解析出多个 IP 时同时发起连接，取最快成功的那个。
+# TCP 并发握手
 tcp-concurrent: true
 
-# 进程匹配模式：always（强制匹配）/ strict（按需）/ off（完全不匹配）。关掉可省掉 Windows 上的系统调用开销。
+# 关闭进程匹配
 find-process-mode: off
 
-# 【新增】全局连接超时时间（毫秒），建议显式指定为 3000 或 5000（即 3-5 秒），
-# 避免电信网络卡顿时，内核无限制地等待某个死掉的 IP 握手
+# 连接超时（毫秒）
 timeout: 5000
 
-# 配置文件相关
+# 配置持久化
 profile:
-  # 重启后记住上次手动选择的节点，不会跳回默认（强烈建议开启）。
+  # 记住手动选择的节点
   store-selected: true
-  # 重启后保留 fake-ip 映射表，减少重连后的 DNS 重复查询。
+  # 保留 fake-ip 映射
   store-fake-ip: true
-
 
 # ==============================================================================
 # 二、DNS
 # ==============================================================================
 dns:
-  # 是否启用 mihomo 内置 DNS。关闭则全部交给系统 DNS，代理分流会失准。
   enable: true
 
-  # 是否解析 AAAA 记录。false = 对 AAAA 返回空，避免 IPv6 不可用时的长时间等待。
-  ipv6: false
+  # 允许解析 AAAA
+  ipv6: true
 
-  # DoH 是否优先走 HTTP/3。官方明确「与 respect-rules 强烈不建议同时使用」，
+  # 关闭 DoH 的 HTTP/3
   prefer-h3: false
 
-  # 是否响应配置里的 hosts 项。
-  use-hosts: true
+  # DoH 缓存算法
+  cache-algorithm: arc
 
-  # 是否同时查询系统 hosts 文件（Windows 的 C:\Windows\System32\drivers\etc\hosts）。
+  use-hosts: true
   use-system-hosts: true
 
-  # DNS 增强模式：fake-ip（返回假 IP，配合分流最佳）/ redir-host（返回真实 IP）。
+  # fake-ip 模式
   enhanced-mode: fake-ip
-
-  # fake-ip 使用的地址段。198.18.0.0/15 是 RFC 保留段，不会与公网地址冲突。
   fake-ip-range: 198.18.0.1/16
-
-  # fake-ip-filter 的模式：blacklist（列表内返回真实 IP）/ whitelist（列表内才返回假 IP）。
+  # fake-ip 的 IPv6 段（TUN 的 IPv6 地址也参考此值）
+  fake-ip-range6: 2001:2::0/64
+  # fake-ip 列表模式
   fake-ip-filter-mode: blacklist
 
-  # DNS 发出的连接是否遵守路由规则（即走代理还是直连按 rules 判定）。
-  # 需要配合下面的 proxy-server-nameserver，否则会出现「解析节点域名要先连节点」的死循环。
+  # DNS 查询跟随路由规则
   respect-rules: true
 
-  # --- 引导 DNS ---
-  # 专门用来解析「DNS 服务器自身的域名」，必须是纯 IP（或 IP 形式的 DoH）。
+  # DNS 查询超时（毫秒）
+  timeout: 5000
+
+  # 引导 DNS，用于解析 DNS 服务器域名
   default-nameserver:
-    - 223.5.5.5              # 阿里公共 DNS（IPv4）
-    - 119.29.29.29           # 腾讯 DNSPod（IPv4）
-
-  # --- 主 DNS ---
-  # 阿里/腾讯的 UDP 在前（电信直连延迟最低，通常 5-15ms），DoH 在后作备用。
-  # 全部用 IP 形式，不存在「解析 DNS 服务器要先解析它自己」的环路。
-  nameserver:
-    - 223.5.5.5                          # 阿里公共 DNS（UDP）
-    - 119.29.29.29                       # 腾讯 DNSPod（UDP）
-    - "https://223.5.5.5/dns-query"      # 阿里 DoH（IP 形式，免解析）
-    - "https://1.12.12.12/dns-query"     # 腾讯 DoH（IP 形式，免解析）
-
-  # --- 节点域名专用 DNS ---
-  # 只用于解析机场/代理节点自身的域名，必须直连可达。
-  proxy-server-nameserver:
     - 223.5.5.5
     - 119.29.29.29
-    - "https://223.5.5.5/dns-query"
 
-  # --- 指定域名的解析服务器（优先级高于 nameserver）---
+  # 主 DNS
+  nameserver:
+    - "https://223.5.5.5/dns-query#ecs=223.5.5.5/24"
+    - "https://1.12.12.12/dns-query#ecs=1.12.12.12/24"
+    - https://dns.alidns.com/dns-query
+
+  # 直连出口专用 DNS
+  direct-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  # 直连解析不套用解析策略
+  direct-nameserver-follow-policy: false
+
+  # 节点域名专用 DNS
+  proxy-server-nameserver:
+    - "https://223.5.5.5/dns-query"
+    - 223.5.5.5
+
+  # 指定域名的解析服务器，优先级高于 nameserver
   nameserver-policy:
-    # 网络连通性探测：走系统 DNS，保证公共 WiFi 的登录页能正常弹出
+    # 连通性探测
     "+.msftncsi.com": system
-    # Windows 的 NCSI 连通性检测（任务栏网络图标若带感叹号就是它失败）
     "+.msftconnecttest.com": system
-    # 苹果设备的 Captive Portal 检测
     "captive.apple.com": system
-    # 谷歌/安卓的连通性检测
     "connectivitycheck.gstatic.com": system
     "connectivitycheck.android.com": system
-    # 小米/MIUI 的连通性检测
     "connect.rom.miui.com": system
-    # NTP 时间同步池（时间偏差会导致 TLS 证书校验失败，必须能通）
+    # NTP 时间同步
     "+.pool.ntp.org": system
-    # Windows 时间同步服务器
     "time.windows.com": system
-    # Cloudflare 时间服务器
     "time.cloudflare.com": system
-
-    # 国内域名固定用国内 DNS，跳过主备判定，首解析更快
-    # 所有 .cn 域名与国内常用站
-    "geosite:cn":
-      - 223.5.5.5
-      - 119.29.29.29
-    # 局域网与私有域名（.lan / .local / 内网 IP 反查等）
-    "geosite:private":
-      - 223.5.5.5
-      - 119.29.29.29
-    # 苹果全系域名（App Store、iCloud、推送等）
-    "geosite:apple":
-      - 223.5.5.5
-      - 119.29.29.29
-    # 微软中国区域名（Office 365、Azure 中国、Windows 更新）
-    "geosite:microsoft@cn":
-      - 223.5.5.5
-      - 119.29.29.29
-    # 国内游戏域名（腾讯/网易等，解析错会连到外服）
+    # 反向解析
+    "+.arpa": system
+    # 国内游戏域名
     "geosite:category-games@cn":
       - 223.5.5.5
       - 119.29.29.29
+    # 走代理的域名
+    "geosite:gfw": "https://1.1.1.1/dns-query"
+    "geosite:geolocation-!cn": "https://1.1.1.1/dns-query"
+    "geosite:google": "https://1.1.1.1/dns-query"
+    "geosite:telegram": "https://1.1.1.1/dns-query"
 
-  # --- fake-ip 白名单（这些域名返回真实 IP，不用 198.18.x.x）---
+  # fake-ip 白名单，返回真实 IP
   fake-ip-filter:
-    # ===== 局域网 / 路由器后台 =====
-    # 私有域名集合，整体排除
+    # 局域网 / 路由器后台
     - "geosite:private"
-    # .lan 本地域名（部分路由器用）
     - "+.lan"
-    # .local mDNS 域名（Bonjour / 打印机 / 投屏）
     - "+.local"
-    # .internal 企业内部域名
     - "+.internal"
-    # .localdomain 部分 Linux/路由器默认域
     - "+.localdomain"
-    # .home.arpa 家庭网络标准域（RFC 8375）
     - "+.home.arpa"
-    # .bogon 保留/私有地址反查域
     - "+.bogon"
-    # .m2m 物联网设备域（部分模组用）
     - "+.m2m"
-    # 本机名
     - localhost
-    # 华硕路由器管理后台
     - router.asus.com
-    # 小米路由器管理后台
     - miwifi.com
-    # TP-Link 路由器管理后台
     - tplogin.cn
-    # 腾达路由器管理后台
     - tendawifi.com
-    # 迅捷/水星路由器管理后台
     - p.to
 
-    # ===== AdGuard =====
-    # AdGuard 的脚本注入域名（走广告拦截会破坏其功能）
+    # AdGuard
     - injections.adguard.org
-    # AdGuard 本地回环域名
     - local.adguard.org
 
-    # ===== 网络连通性探测 =====
-    # Windows NCSI 检测
+    # 网络连通性探测
     - "+.msftncsi.com"
-    # Windows 联网检测（NCSI 的备用域名）
     - "+.msftconnecttest.com"
-    # 苹果 Captive Portal 检测
     - captive.apple.com
-    # 谷歌连通性检测
     - connectivitycheck.gstatic.com
-    # 安卓连通性检测
     - connectivitycheck.android.com
-    # 小米连通性检测
     - connect.rom.miui.com
 
-    # ===== 游戏 STUN / NAT =====
-    # 任天堂 Switch 联机（NAT 类型判定）
+    # 游戏 STUN / NAT
     - "+.srv.nintendo.net"
-    # PlayStation 联机
     - "+.stun.playstation.net"
-    # Xbox Live 联机
     - "+.xboxlive.com"
-    # Xbox 部分服务（官方文档给出的合法一级通配示例）
     - "xbox.*.microsoft.com"
-    # 暴雪国服联机
     - "+.battlenet.com.cn"
-    # Twilio TURN 中继（语音/视频通话打洞）
     - "+.turn.twilio.com"
-    # Twilio STUN 打洞
     - "+.stun.twilio.com"
-    # Syncthing 的 STUN 服务器
     - stun.syncthing.net
-    # 谷歌 STUN 服务器（WebRTC 常用）
     - stun.l.google.com
-    # Cloudflare STUN 服务器
     - stun.cloudflare.com
 
-    # ===== NTP 时间同步 =====
-    # NTP 公共池（含 cn.pool.ntp.org 等所有子域）
+    # NTP 时间同步
     - "+.pool.ntp.org"
-    # Windows 默认时间服务器
     - time.windows.com
-    # 美国 NIST 时间服务器
     - time.nist.gov
-    # 苹果时间服务器
     - time.apple.com
-    # 苹果亚洲时间服务器
     - time.asia.apple.com
-    # Cloudflare 时间服务器
     - time.cloudflare.com
 
-    # ===== 开发者泛域名 =====
-    # sslip.io：把 IP 写进域名的解析服务（如 192-168-1-1.sslip.io）
+    # 开发用泛域名
     - "+.sslip.io"
-    # nip.io：同 sslip.io 的另一种实现
     - "+.nip.io"
-    # skk.moe 的 127 回环测试域名
     - 127.atlas.skk.moe
 
 # ==============================================================================
 # 三、域名嗅探
 # ==============================================================================
 sniffer:
-  # 是否启用嗅探。
   enable: true
-
-  # 对 redir-host 模式识别的流量强制嗅探。
+  # 强制嗅探 DNS 映射
   force-dns-mapping: true
-
-  # 对所有没拿到域名的流量（纯 IP 连接）也强制嗅探。
+  # 嗅探纯 IP 连接
   parse-pure-ip: true
-
-  # 用嗅探出的域名覆盖原目标地址，使规则按域名匹配而不是按 IP。
+  # 用嗅探到的域名覆盖目标
   override-destination: true
 
-  # 各协议的嗅探端口
   sniff:
-    # 明文 HTTP
     HTTP:
-      # 80 与 8080-8880（常见 HTTP 代理/备用端口）
       ports: [80, 8080-8880]
-      # 本协议也覆盖目标地址
       override-destination: true
-    # TLS（HTTPS）：从 ClientHello 的 SNI 字段取域名
     TLS:
-      # 443 标准 HTTPS，8443 常见备用 HTTPS
       ports: [443, 8443]
-      # 本协议也覆盖目标地址
       override-destination: true
-    # QUIC（HTTP/3）：从 Initial 包取 SNI
     QUIC:
-      # 443 标准，8443 备用
       ports: [443, 8443]
 
-  # 跳过嗅探的域名（这些多是加密协议或会因嗅探出错）
+  # 跳过嗅探的域名
   skip-domain:
-    # 小米设备（部分固件对 SNI 嗅探不友好）
     - "+.mi.com"
     - "+.xiaomi.com"
     - "+.xiaomi.net"
-    # 米家智能家居（设备频繁短连接，嗅探反而增加延迟）
     - "+.mijia.tech"
-    # 苹果推送（APNs 长连接，嗅探无意义且可能断开）
     - "+.push.apple.com"
-    # 苹果全系
     - "+.apple.com"
-    # 局域网域名
     - "+.local"
     - "+.lan"
     - "+.home.arpa"
+    # NTP 时间服务
+    - "+.pool.ntp.org"
+    - time.windows.com
+    - time.apple.com
+    - time.asia.apple.com
+    - time.cloudflare.com
+    # 国内域名
+    - "+.cn"
 
 # ==============================================================================
 # 四、GeoData 数据源
 # ==============================================================================
-# 使用 geodata 格式（.dat）而非 mmdb，加载更快、支持 geosite。
-geodata-mode: true
-# 自动更新 GeoIP/GeoSite 数据库。
 geo-auto-update: true
-# 更新间隔（小时）。24 = 每天一次。
 geo-update-interval: 24
-# 数据库下载源
 geox-url:
   geoip:   "https://cdn.jsdmirror.com/gh/MetaCubeX/meta-rules-dat@release/geoip.dat"
   geosite: "https://cdn.jsdmirror.com/gh/MetaCubeX/meta-rules-dat@release/geosite.dat"
@@ -305,7 +209,7 @@ geox-url:
 # 五、分流组
 # ==============================================================================
 proxy-groups:
-  - name: 选择代理
+  - name: 选择节点
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Proxy.png
     type: select
     proxies:
@@ -322,21 +226,24 @@ proxy-groups:
 
   - name: 手动选择
     icon: https://fastly.jsdelivr.net/gh/shindgewongxj/WHATSINStash@master/icon/select.png
-    # select = 手动选择
     type: select
     include-all: true
     exclude-filter: "(?i)剩余|到期|官网|订阅|流量|过期|重置|客服|欢迎|套餐|试用"
-
 
   - name: 自动选择
     icon: https://fastly.jsdelivr.net/gh/shindgewongxj/WHATSINStash@master/icon/urltest.png
     type: url-test
     include-all: true
     exclude-filter: "(?i)剩余|到期|官网|订阅|流量|过期|重置|客服|欢迎|套餐|试用"
+    # 测速地址
     url: "https://cp.cloudflare.com/generate_204"
+    # 期望状态码
     expected-status: 204
-    interval: 120
-    tolerance: 50
+    # 测速间隔（秒）
+    interval: 300
+    # 切换容忍延迟差（毫秒）
+    tolerance: 100
+    # 未使用时不定时测速
     lazy: true
 
   - name: YouTube
@@ -356,12 +263,17 @@ proxy-groups:
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Hong_Kong.png
     type: url-test
     include-all: true
-    filter: "(?i)香港|港|HK|hk|Hong Kong|HongKong|hongkong|🇭🇰"
+    filter: "(?i)香港|港|HK|Hong Kong|HongKong|hongkong|🇭🇰"
     exclude-filter: "(?i)剩余|到期|官网|订阅|流量|过期|重置|客服|欢迎|套餐|试用"
+    # 测速地址
     url: "https://cp.cloudflare.com/generate_204"
+    # 期望状态码
     expected-status: 204
-    interval: 300
-    tolerance: 50
+    # 测速间隔（秒）
+    interval: 600
+    # 切换容忍延迟差（毫秒）
+    tolerance: 100
+    # 未使用时不定时测速
     lazy: true
 
   - name: 台湾节点
@@ -370,10 +282,15 @@ proxy-groups:
     include-all: true
     filter: "(?i)台|新北|彰化|TW|Taiwan|🇹🇼"
     exclude-filter: "(?i)剩余|到期|官网|订阅|流量|过期|重置|客服|欢迎|套餐|试用"
+    # 测速地址
     url: "https://cp.cloudflare.com/generate_204"
+    # 期望状态码
     expected-status: 204
-    interval: 300
-    tolerance: 50
+    # 测速间隔（秒）
+    interval: 600
+    # 切换容忍延迟差（毫秒）
+    tolerance: 100
+    # 未使用时不定时测速
     lazy: true
 
   - name: 日本节点
@@ -382,10 +299,15 @@ proxy-groups:
     include-all: true
     filter: "(?i)日本|川日|东京|大阪|泉日|埼玉|沪日|深日|JP|Japan|🇯🇵"
     exclude-filter: "(?i)剩余|到期|官网|订阅|流量|过期|重置|客服|欢迎|套餐|试用"
+    # 测速地址
     url: "https://cp.cloudflare.com/generate_204"
+    # 期望状态码
     expected-status: 204
-    interval: 300
-    tolerance: 50
+    # 测速间隔（秒）
+    interval: 600
+    # 切换容忍延迟差（毫秒）
+    tolerance: 100
+    # 未使用时不定时测速
     lazy: true
 
   - name: 韩国节点
@@ -394,10 +316,15 @@ proxy-groups:
     include-all: true
     filter: "(?i)韩国|韩|KR|Korea|🇰🇷"
     exclude-filter: "(?i)剩余|到期|官网|订阅|流量|过期|重置|客服|欢迎|套餐|试用"
+    # 测速地址
     url: "https://cp.cloudflare.com/generate_204"
+    # 期望状态码
     expected-status: 204
-    interval: 300
-    tolerance: 50
+    # 测速间隔（秒）
+    interval: 600
+    # 切换容忍延迟差（毫秒）
+    tolerance: 100
+    # 未使用时不定时测速
     lazy: true
 
   - name: 新加坡节点
@@ -406,10 +333,15 @@ proxy-groups:
     include-all: true
     filter: "(?i)新加坡|坡|狮城|SG|Singapore|🇸🇬"
     exclude-filter: "(?i)剩余|到期|官网|订阅|流量|过期|重置|客服|欢迎|套餐|试用"
+    # 测速地址
     url: "https://cp.cloudflare.com/generate_204"
+    # 期望状态码
     expected-status: 204
-    interval: 300
-    tolerance: 50
+    # 测速间隔（秒）
+    interval: 600
+    # 切换容忍延迟差（毫秒）
+    tolerance: 100
+    # 未使用时不定时测速
     lazy: true
 
   - name: 美国节点
@@ -418,10 +350,15 @@ proxy-groups:
     include-all: true
     filter: "(?i)美国|美|US|United States|🇺🇸"
     exclude-filter: "(?i)剩余|到期|官网|订阅|流量|过期|重置|客服|欢迎|套餐|试用"
+    # 测速地址
     url: "https://cp.cloudflare.com/generate_204"
+    # 期望状态码
     expected-status: 204
-    interval: 300
-    tolerance: 50
+    # 测速间隔（秒）
+    interval: 600
+    # 切换容忍延迟差（毫秒）
+    tolerance: 100
+    # 未使用时不定时测速
     lazy: true
 
   - name: 其他国家节点
@@ -429,21 +366,15 @@ proxy-groups:
     type: url-test
     include-all: true
     exclude-filter: "(?i)香港|Hong Kong|HK|日本|Japan|JP|台湾|Taiwan|TW|中国|China|CN|美国|United States|US|新加坡|Singapore|SG|韩国|韩|KR|Korea|🇰🇷|剩余|到期|官网|订阅|流量|过期|重置|客服|欢迎|套餐|试用|排除|过滤"
+    # 测速地址
     url: "https://cp.cloudflare.com/generate_204"
+    # 期望状态码
     expected-status: 204
-    interval: 300
-    tolerance: 50
-    lazy: true
-
-  - name: 非日韩节点
-    icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Bot.png
-    type: url-test
-    include-all: true
-    exclude-filter: "(?i)日本|Japan|JP|韩国|韩|KR|Korea|🇰🇷|剩余|到期|官网|订阅|流量|过期|重置|客服|欢迎|套餐|试用|排除|过滤"
-    url: "https://cp.cloudflare.com/generate_204"
-    expected-status: 204
-    interval: 300
-    tolerance: 50
+    # 测速间隔（秒）
+    interval: 600
+    # 切换容忍延迟差（毫秒）
+    tolerance: 100
+    # 未使用时不定时测速
     lazy: true
 
 # ==============================================================================
@@ -501,85 +432,79 @@ rule-providers:
 # ==============================================================================
 # 七、路由规则
 # ==============================================================================
+# 本段会整体替换订阅规则；需保留订阅规则请用「配置 → 扩展 → Rules」的 prepend/append
 rules:
-  # ---------- 1. 局域网 / 本机 / 电信 CGNAT：直连 ----------
-  # 放在最前面，避免下面拦 QUIC 的规则误伤投屏、NAS、打印机等局域网流量
-  # 私有域名（.lan/.local/内网反查）直接连
+  # 1. 局域网 / 本机 / CGNAT / IPv6 私有段
   - GEOSITE,PRIVATE,DIRECT
-  # 私有 IP 段（10/8、172.16/12、192.168/16、127/8 等）直接连
   - GEOIP,LAN,DIRECT,no-resolve
-  # 本机回环 127.0.0.0/8
   - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
-  # A 类私有网段 10.0.0.0/8（企业网、部分路由器）
   - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
-  # B 类私有网段 172.16.0.0/12（Docker/WSL/Hyper-V 虚拟网卡常用）
   - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
-  # C 类私有网段 192.168.0.0/16（家用路由器默认网段）
   - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
-  # 电信 CGNAT 共享地址段 100.64.0.0/10（运营商级 NAT，直连更快）
   - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
-  # IPv6 唯一本地地址 fc00::/7（内网 IPv6）
+  # IPv6 回环 / 唯一本地 / 链路本地 / NAT64
+  - IP-CIDR6,::1/128,DIRECT,no-resolve
   - IP-CIDR6,fc00::/7,DIRECT,no-resolve
-  # IPv6 链路本地地址 fe80::/10
   - IP-CIDR6,fe80::/10,DIRECT,no-resolve
+  - IP-CIDR6,64:ff9b::/96,DIRECT,no-resolve
+  # 全零地址 / 组播
+  - IP-CIDR6,::/128,REJECT,no-resolve
+  - IP-CIDR6,ff00::/8,REJECT,no-resolve
 
-  # ---------- 2. 广告拦截 ----------
-  # 命中广告域名表的连接直接拒绝（不发往任何出口）
+  # 2. 广告拦截
   - RULE-SET,ADBlock,REJECT
-  # 命中补充广告表的连接直接拒绝
   - RULE-SET,AdditionalFilter,REJECT
 
-  # ---------- 3. 特殊应用 & 自定义域名 ----------
+  # 3. 特殊应用 & 自定义域名
   - RULE-SET,EHentai,美国节点
   - RULE-SET,DMM,日本节点
-  - RULE-SET,GoogleFCM,选择代理
-  - RULE-SET,SteamFix,选择代理
-  - DOMAIN,services.googleapis.cn,选择代理
-  - DOMAIN-SUFFIX,xn--ngstr-lra8j.com,选择代理
-  - DOMAIN-SUFFIX,kurogames-global.com,选择代理
-  - DOMAIN-KEYWORD,aki-game.net,选择代理
+  - RULE-SET,GoogleFCM,选择节点
+  - RULE-SET,SteamFix,选择节点
+  - DOMAIN,services.googleapis.cn,选择节点
+  - DOMAIN-SUFFIX,xn--ngstr-lra8j.com,选择节点
+  - DOMAIN-SUFFIX,kurogames-global.com,选择节点
+  - DOMAIN-SUFFIX,f95zone.to,选择节点
+  - DOMAIN-SUFFIX,gelbooru.com,选择节点
 
-  - DOMAIN-SUFFIX,f95zone.to,美国节点
-  - DOMAIN-SUFFIX,gelbooru.com,美国节点
+  - DOMAIN-SUFFIX,hxcy.top,新加坡节点
+  - DOMAIN-SUFFIX,hanime1.me,选择节点
+  - DOMAIN-KEYWORD,aki-game.net,选择节点
   - DOMAIN-KEYWORD,dlsite,日本节点
-  - DOMAIN-SUFFIX,hxcy.top,非日韩节点
-  - DOMAIN-SUFFIX,hanime1.me,台湾节点
 
+  # 4. AI / 开发服务
+  - DOMAIN-SUFFIX,openai.com,选择节点
+  - DOMAIN-SUFFIX,oaistatic.com,选择节点
+  - DOMAIN-SUFFIX,oaiusercontent.com,选择节点
+  - DOMAIN-SUFFIX,chatgpt.com,选择节点
+  - DOMAIN-SUFFIX,anthropic.com,选择节点
+  - DOMAIN-SUFFIX,claude.ai,选择节点
+  - DOMAIN-SUFFIX,gemini.google.com,选择节点
+  - DOMAIN-SUFFIX,aistudio.google.com,选择节点
+  - DOMAIN-SUFFIX,cursor.sh,选择节点
+  - DOMAIN-SUFFIX,cursor.com,选择节点
+  - DOMAIN-SUFFIX,github.com,选择节点
+  - DOMAIN-SUFFIX,githubusercontent.com,选择节点
+  - DOMAIN-SUFFIX,githubassets.com,选择节点
+  - DOMAIN-SUFFIX,copilot.microsoft.com,选择节点
+  - DOMAIN-SUFFIX,copilot.cloud.microsoft.com,选择节点
 
-  # ---------- 4. AI / 开发服务 ----------
-  - DOMAIN-SUFFIX,openai.com,选择代理
-  - DOMAIN-SUFFIX,oaistatic.com,选择代理
-  - DOMAIN-SUFFIX,oaiusercontent.com,选择代理
-  - DOMAIN-SUFFIX,chatgpt.com,选择代理
-  - DOMAIN-SUFFIX,anthropic.com,选择代理
-  - DOMAIN-SUFFIX,claude.ai,选择代理
-  - DOMAIN-SUFFIX,gemini.google.com,选择代理
-  - DOMAIN-SUFFIX,aistudio.google.com,选择代理
-  - DOMAIN-SUFFIX,cursor.sh,选择代理
-  - DOMAIN-SUFFIX,cursor.com,选择代理
-  - DOMAIN-SUFFIX,github.com,选择代理
-  - DOMAIN-SUFFIX,githubusercontent.com,选择代理
-  - DOMAIN-SUFFIX,githubassets.com,选择代理
-  - DOMAIN-SUFFIX,copilot.microsoft.com,选择代理
-  - DOMAIN-SUFFIX,copilot.cloud.microsoft.com,选择代理
-
-  # ---------- 5. GeoSite 域名分类规则 ----------
-  - GEOSITE,GOOGLE,选择代理
-  - GEOSITE,TELEGRAM,选择代理
+  # 5. GeoSite 域名分类
+  - GEOSITE,GOOGLE,选择节点
+  - GEOSITE,TELEGRAM,选择节点
   - GEOSITE,YOUTUBE,YouTube
-  - GEOSITE,GFW,选择代理
+  - GEOSITE,GFW,选择节点
   - GEOSITE,MICROSOFT@CN,DIRECT
   - GEOSITE,MICROSOFT,DIRECT
   - GEOSITE,APPLE,DIRECT
   - GEOSITE,BILIBILI,DIRECT
   - GEOSITE,STEAM@CN,DIRECT
-  - GEOSITE,STEAM,选择代理
+  - GEOSITE,STEAM,选择节点
   - GEOSITE,CN,DIRECT
 
-  # ---------- 6. GeoIP 兜底 ----------
-  - GEOIP,GOOGLE,选择代理,no-resolve
-  - GEOIP,TELEGRAM,选择代理,no-resolve
+  # 6. GeoIP 兜底
+  - GEOIP,GOOGLE,选择节点,no-resolve
+  - GEOIP,TELEGRAM,选择节点,no-resolve
   - GEOIP,CN,DIRECT,no-resolve
 
-  # ---------- 7. 最终兜底 ----------
-  - MATCH,选择代理
+  # 7. 最终兜底
+  - MATCH,选择节点
