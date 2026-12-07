@@ -213,23 +213,26 @@ proxy-groups:
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Telegram.png
     type: select
     proxies:
-      - 选择节点
-      - 自动选择
       - 港澳台节点
       - 日本节点
-      - 美国节点
+      - 韩国节点
       - 新加坡节点
+      - 美国节点
+      - 自动选择
+      - 其他国家节点
       - DIRECT
 
   - name: Twitter
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Twitter.png
     type: select
     proxies:
-      - 选择节点
-      - 自动选择
-      - 美国节点
-      - 日本节点
       - 港澳台节点
+      - 日本节点
+      - 韩国节点
+      - 新加坡节点
+      - 美国节点
+      - 自动选择
+      - 其他国家节点
       - DIRECT
 
   - name: YouTube
@@ -241,18 +244,21 @@ proxy-groups:
       - 韩国节点
       - 新加坡节点
       - 美国节点
+      - 自动选择
       - 其他国家节点
+      - DIRECT
 
   - name: Google
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Google_Search.png
     type: select
     proxies:
-      - 选择节点
-      - 美国节点
-      - 自动选择
       - 港澳台节点
       - 日本节点
+      - 韩国节点
       - 新加坡节点
+      - 美国节点
+      - 自动选择
+      - 其他国家节点
       - DIRECT
 
   - name: AI 服务
@@ -261,7 +267,6 @@ proxy-groups:
     proxies:
       - 美国节点
       - 选择节点
-      - 自动选择
       - DIRECT
 
   - name: 港澳台节点
