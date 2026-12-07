@@ -213,26 +213,23 @@ proxy-groups:
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Telegram.png
     type: select
     proxies:
+      - 选择节点
+      - 自动选择
       - 港澳台节点
       - 日本节点
-      - 韩国节点
-      - 新加坡节点
       - 美国节点
-      - 自动选择
-      - 其他国家节点
+      - 新加坡节点
       - DIRECT
 
   - name: Twitter
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Twitter.png
     type: select
     proxies:
-      - 港澳台节点
-      - 日本节点
-      - 韩国节点
-      - 新加坡节点
-      - 美国节点
+      - 选择节点
       - 自动选择
-      - 其他国家节点
+      - 美国节点
+      - 日本节点
+      - 港澳台节点
       - DIRECT
 
   - name: YouTube
@@ -244,21 +241,18 @@ proxy-groups:
       - 韩国节点
       - 新加坡节点
       - 美国节点
-      - 自动选择
       - 其他国家节点
-      - DIRECT
 
   - name: Google
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Google_Search.png
     type: select
     proxies:
-      - 港澳台节点
-      - 日本节点
-      - 韩国节点
-      - 新加坡节点
+      - 选择节点
       - 美国节点
       - 自动选择
-      - 其他国家节点
+      - 港澳台节点
+      - 日本节点
+      - 新加坡节点
       - DIRECT
 
   - name: AI 服务
@@ -267,6 +261,7 @@ proxy-groups:
     proxies:
       - 美国节点
       - 选择节点
+      - 自动选择
       - DIRECT
 
   - name: 港澳台节点
@@ -490,15 +485,6 @@ rule-providers:
     proxy: 选择节点
     path: ./ruleset/SteamFix.list
 
-  GamePlatform:
-    type: http
-    behavior: domain
-    format: mrs
-    interval: 86400
-    url: https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-games.mrs
-    proxy: 选择节点
-    path: ./ruleset/GamePlatform.mrs
-
   # 需要走代理的域名总表（兜底用）
   Proxy:
     type: http
@@ -554,7 +540,6 @@ rules:
   - RULE-SET,SteamFix,选择节点
   - RULE-SET,GitHub,选择节点
   - RULE-SET,Developer,选择节点
-  - RULE-SET,GamePlatform,选择节点
 
   # 5. AI 服务
   - RULE-SET,OpenAI,AI 服务
