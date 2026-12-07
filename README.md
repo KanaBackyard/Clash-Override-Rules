@@ -2,4 +2,4 @@
 
 Clash Party自用覆写规则
 
-<img width="751" height="1234" alt="image" src="https://github.com/user-attachments/assets/5b6d2ffb-97a0-41e2-8c2f-2ccfdb5c3aec" />
+<img width="923" height="1312" alt="image" src="https://github.com/user-attachments/assets/61fcb969-ef24-478f-967d-1b09e77793db" />
