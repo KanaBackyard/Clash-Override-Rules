@@ -1,86 +1,72 @@
-# 端口绑定地址（开放局域网共享时改为 "*"）
 bind-address: 127.0.0.1
 
-# 并发连接
 tcp-concurrent: true
 
-# 关闭进程匹配
 find-process-mode: off
 
-# 配置持久化
+timeout: 8000
+
 profile:
-  # 记住手动选择的节点
   store-selected: true
-  # 保留映射
   store-fake-ip: true
 
-# ==============================================================================
-# 域名解析
-# ==============================================================================
+# --- DNS ---
 dns:
   enable: true
   ipv6: true
-  # 加密查询优先第三代超文本传输协议
   prefer-h3: false
-  # 缓存算法
   cache-algorithm: arc
-  # 启用配置的主机表
   use-hosts: true
-  # 查询系统主机表
   use-system-hosts: true
-  # 处理模式：虚拟地址
   enhanced-mode: fake-ip
-  # 虚拟地址四类段
   fake-ip-range: 198.18.0.1/16
-  # 虚拟地址六类段
-  fake-ip-range6: fdfe:dcba:9876::1/64
-  # 过滤模式：黑名单
+  fake-ip-range6: 2001:2::0/64
   fake-ip-filter-mode: blacklist
-  # 查询出口跟随路由规则
   respect-rules: true
-  # 引导服务器（须为纯地址）
+  timeout: 5000
+
+  # 引导 DNS：只用于解析 DoH 服务器域名，必须是纯 IP
   default-nameserver:
     - 223.5.5.5
     - 119.29.29.29
-  # 主服务器
+
+  # 主 DNS
   nameserver:
-    - "https://dns.alidns.com/dns-query"
+    - "https://dns.alidns.com/dns-query#ecs=223.5.5.5/24"
+  fallback:
+    - "https://223.5.5.5/dns-query"
     - "https://doh.pub/dns-query"
-  # 直连出口专用服务器
+
   direct-nameserver:
     - 223.5.5.5
     - 119.29.29.29
-  # 直连解析不遵循域名策略
   direct-nameserver-follow-policy: false
-  # 节点域名专用服务器
+
+  # 解析机场/节点域名用：必须直连可达
   proxy-server-nameserver:
+    - "https://223.5.5.5/dns-query"
     - 223.5.5.5
-    - 119.29.29.29
-  # 指定域名的解析服务器
+
   nameserver-policy:
-    # 连通性探测
+    # 连通性探测 / NTP 走系统 DNS
     "+.msftncsi.com": system
     "+.msftconnecttest.com": system
     "captive.apple.com": system
     "connectivitycheck.gstatic.com": system
     "connectivitycheck.android.com": system
     "connect.rom.miui.com": system
-    # 时间同步
     "+.pool.ntp.org": system
     "time.windows.com": system
     "time.cloudflare.com": system
-    # 反向解析
     "+.arpa": system
-    # 国内游戏
     "geosite:category-games@cn":
       - 223.5.5.5
       - 119.29.29.29
-    # 需代理域名
-    "geosite:gfw": "https://1.1.1.1/dns-query"
-    "geosite:geolocation-!cn": "https://1.1.1.1/dns-query"
-  # 返回真实地址的域名（黑名单）
+    "geosite:gfw": "https://doh.pub/dns-query"
+    "geosite:geolocation-!cn": "https://doh.pub/dns-query"
+
   fake-ip-filter:
-    # 局域网 / 路由器后台
+    # 局域网 / 路由后台
     - "geosite:private"
     - "+.lan"
     - "+.local"
@@ -95,17 +81,20 @@ dns:
     - tplogin.cn
     - tendawifi.com
     - p.to
-    # 去广告
+
+    # AdGuard
     - injections.adguard.org
     - local.adguard.org
-    # 连通性探测
+
+    # 网络连通性探测
     - "+.msftncsi.com"
     - "+.msftconnecttest.com"
     - captive.apple.com
     - connectivitycheck.gstatic.com
     - connectivitycheck.android.com
     - connect.rom.miui.com
-    # 游戏穿透 / 网络地址转换
+
+    # 游戏 STUN / NAT
     - "+.srv.nintendo.net"
     - "+.stun.playstation.net"
     - "+.xboxlive.com"
@@ -116,7 +105,8 @@ dns:
     - stun.syncthing.net
     - stun.l.google.com
     - stun.cloudflare.com
-    # 时间同步
+
+    # NTP
     - "+.pool.ntp.org"
     - "+.ntp.org"
     - time.windows.com
@@ -124,27 +114,22 @@ dns:
     - time.apple.com
     - time.asia.apple.com
     - time.cloudflare.com
-    # 开发用泛域名
+
+    # 开发者泛域名
     - "+.sslip.io"
     - "+.nip.io"
     - 127.atlas.skk.moe
 
-# ==============================================================================
-# 域名嗅探
-# ==============================================================================
+# --- 域名嗅探 ---
 sniffer:
   enable: true
-  # 对已映射流量强制嗅探
   force-dns-mapping: true
-  # 对纯地址流量强制嗅探
   parse-pure-ip: true
-  # 用嗅探结果覆盖目标
   override-destination: true
 
-  # 嗅探协议与端口
   sniff:
     HTTP:
-      ports: [80]
+      ports: [80, 8080-8880]
       override-destination: true
     TLS:
       ports: [443, 8443]
@@ -152,44 +137,35 @@ sniffer:
     QUIC:
       ports: [443, 8443]
 
-  # 跳过嗅探的域名
   skip-domain:
     - "+.mi.com"
     - "+.xiaomi.com"
     - "+.xiaomi.net"
     - "+.mijia.tech"
+    - "+.push.apple.com"
     - "+.apple.com"
     - "+.local"
     - "+.lan"
     - "+.internal"
     - "+.localdomain"
     - "+.home.arpa"
-    # 时间服务
     - "+.pool.ntp.org"
     - time.windows.com
     - time.apple.com
     - time.asia.apple.com
     - time.cloudflare.com
-    # 国内域名
     - "+.cn"
 
-# ==============================================================================
-# 地理数据
-# ==============================================================================
-# 自动更新地理数据
+# --- GeoData ---
 geo-auto-update: true
-# 更新间隔（小时）
 geo-update-interval: 24
-# 数据下载地址
 geox-url:
   geoip:   "https://cdn.jsdmirror.com/gh/MetaCubeX/meta-rules-dat@release/geoip.dat"
   geosite: "https://cdn.jsdmirror.com/gh/MetaCubeX/meta-rules-dat@release/geosite.dat"
   mmdb:    "https://cdn.jsdmirror.com/gh/MetaCubeX/meta-rules-dat@release/country.mmdb"
   asn:     "https://cdn.jsdmirror.com/gh/MetaCubeX/meta-rules-dat@release/GeoLite2-ASN.mmdb"
 
-# ==============================================================================
-# 策略组
-# ==============================================================================
+# --- 分流组 ---
 proxy-groups:
   - name: 选择节点
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Proxy.png
@@ -206,65 +182,62 @@ proxy-groups:
 
   - name: 自动选择
     icon: https://fastly.jsdelivr.net/gh/shindgewongxj/WHATSINStash@master/icon/urltest.png
-    # 自动测速选最低延迟
     type: url-test
-    # 纳入全部节点
     include-all: true
-    # 排除信息类节点
     exclude-filter: "(?i)剩余|到期|官网|订阅|流量|过期|重置|客服|欢迎|套餐|试用"
     url: "https://cp.cloudflare.com/generate_204"
     expected-status: 204
-    # 测速间隔（秒）
     interval: 300
-    # 切换容差（毫秒）
     tolerance: 100
-    # 无流量时不测速
     lazy: true
 
   - name: Telegram
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Telegram.png
     type: select
     proxies:
+      - 选择节点
+      - 自动选择
       - 港澳台节点
       - 日本节点
       - 美国节点
       - 新加坡节点
-      - 选择节点
-      - 自动选择
+      - DIRECT
 
   - name: Twitter
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Twitter.png
     type: select
     proxies:
+      - 选择节点
+      - 自动选择
       - 美国节点
       - 日本节点
       - 港澳台节点
-      - 选择节点
-      - 自动选择
+      - DIRECT
 
   - name: YouTube
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/YouTube.png
     type: select
     proxies:
+      - 选择节点
+      - 自动选择
       - 港澳台节点
       - 日本节点
       - 韩国节点
       - 新加坡节点
       - 美国节点
       - 其他国家节点
-      - 选择节点
-      - 自动选择
 
   - name: Google
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Google_Search.png
     type: select
     proxies:
+      - 选择节点
       - 美国节点
+      - 自动选择
       - 港澳台节点
       - 日本节点
       - 新加坡节点
-      - 选择节点
-      - 自动选择
+      - DIRECT
 
   - name: AI 服务
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Bot.png
@@ -273,12 +246,13 @@ proxy-groups:
       - 美国节点
       - 选择节点
       - 自动选择
+      - DIRECT
 
   - name: 港澳台节点
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/China.png
     type: url-test
     include-all: true
-    filter: "(?i)香港|澳门|台湾|港|澳|台|HK|MO|MACAU|Macao|TW|Taiwan|HongKong|🇭🇰|🇲🇴|🇹🇼"
+    filter: "(?i)香港|澳门|澳门|台湾|港|澳|台|HK|MO|MACAU|Macao|TW|Taiwan|HongKong|🇭🇰|🇲🇴|🇹🇼"
     exclude-filter: "(?i)剩余|到期|官网|订阅|流量|过期|重置|客服|欢迎|套餐|试用"
     url: "https://cp.cloudflare.com/generate_204"
     expected-status: 204
@@ -302,7 +276,7 @@ proxy-groups:
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Korea.png
     type: url-test
     include-all: true
-    filter: "(?i)韩国|韩|首尔|KR|Korea|🇰🇷"
+    filter: "(?i)韩国|韩|KR|Korea|🇰🇷"
     exclude-filter: "(?i)剩余|到期|官网|订阅|流量|过期|重置|客服|欢迎|套餐|试用"
     url: "https://cp.cloudflare.com/generate_204"
     expected-status: 204
@@ -326,8 +300,8 @@ proxy-groups:
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/United_States.png
     type: url-test
     include-all: true
-    filter: "(?i)美国|美|US|United States|UnitedStates|🇺🇸"
-    exclude-filter: "(?i)俄罗斯|澳|AUS|RUS|剩余|到期|官网|订阅|流量|过期|重置|客服|欢迎|套餐|试用"
+    filter: "(?i)美国|美|US|UnitedStates|🇺🇸"
+    exclude-filter: "(?i)剩余|到期|官网|订阅|流量|过期|重置|客服|欢迎|套餐|试用"
     url: "https://cp.cloudflare.com/generate_204"
     expected-status: 204
     interval: 600
@@ -338,38 +312,33 @@ proxy-groups:
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Global.png
     type: url-test
     include-all: true
-    exclude-filter: "(?i)香港|澳门|Macao|Macau|MO|台湾|Taiwan|TW|日本|Japan|JP|美国|United States|US|新加坡|Singapore|SG|韩国|韩|KR|Korea|中国|China|CN|俄罗斯|澳|AUS|RUS|🇭🇰|🇲🇴|🇹🇼|🇯🇵|🇺🇸|🇸🇬|🇰🇷|剩余|到期|官网|订阅|流量|过期|重置|客服|欢迎|套餐|试用|排除|过滤"
+    exclude-filter: "(?i)香港|澳门|Macao|Macau|MO|台湾|Taiwan|TW|日本|Japan|JP|美国|United States|US|新加坡|Singapore|SG|韩国|韩|KR|Korea|中国|China|CN|🇭🇰|🇲🇴|🇹🇼|🇯🇵|🇺🇸|🇸🇬|🇰🇷|剩余|到期|官网|订阅|流量|过期|重置|客服|欢迎|套餐|试用|排除|过滤"
     url: "https://cp.cloudflare.com/generate_204"
     expected-status: 204
     interval: 600
     tolerance: 100
     lazy: true
 
-# ==============================================================================
-# 规则集
-# ==============================================================================
+# --- 规则集 ---
 rule-providers:
-  # 广告域名
   AdsAll:
     type: http
     behavior: domain
     format: mrs
     interval: 86400
-    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-ads-all.mrs
+    url: https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-ads-all.mrs
     proxy: DIRECT
     path: ./ruleset/AdsAll.mrs
 
-  # 公共追踪器
   Tracker:
     type: http
     behavior: domain
     format: mrs
     interval: 86400
-    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-public-tracker.mrs
+    url: https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-public-tracker.mrs
     proxy: DIRECT
     path: ./ruleset/Tracker.mrs
 
-  # 补充拦截
   AdditionalFilter:
     type: http
     behavior: classical
@@ -402,7 +371,7 @@ rule-providers:
     behavior: domain
     format: mrs
     interval: 86400
-    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-ai-!cn.mrs
+    url: https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-ai-!cn.mrs
     proxy: DIRECT
     path: ./ruleset/AI.mrs
 
@@ -415,13 +384,12 @@ rule-providers:
     proxy: DIRECT
     path: ./ruleset/GitHub.list
 
-  # 开发者服务
   Developer:
     type: http
     behavior: domain
     format: mrs
     interval: 86400
-    url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-dev.mrs
+    url: https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-dev.mrs
     proxy: DIRECT
     path: ./ruleset/Developer.mrs
 
@@ -479,7 +447,6 @@ rule-providers:
     proxy: DIRECT
     path: ./ruleset/DMM.list
 
-  # 游戏平台修复
   SteamFix:
     type: http
     behavior: classical
@@ -489,7 +456,6 @@ rule-providers:
     proxy: DIRECT
     path: ./ruleset/SteamFix.list
 
-  # 需代理域名总表
   Proxy:
     type: http
     behavior: classical
@@ -499,11 +465,9 @@ rule-providers:
     proxy: DIRECT
     path: ./ruleset/Proxy.list
 
-# ==============================================================================
-# 路由规则
-# ==============================================================================
+# --- 规则 ---
 rules:
-  # 局域网 / 私有地址
+  # 1. 局域网 / 本机 / 电信 CGNAT 直连
   - GEOSITE,PRIVATE,DIRECT
   - GEOIP,LAN,DIRECT,no-resolve
   - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
@@ -517,25 +481,24 @@ rules:
   - IP-CIDR6,::/128,REJECT,no-resolve
   - IP-CIDR6,ff00::/8,REJECT,no-resolve
 
-  # 广告 / 追踪
+  # 2. 广告
   - RULE-SET,AdsAll,REJECT
   - RULE-SET,Tracker,REJECT
   - RULE-SET,AdditionalFilter,REJECT
 
-  # 自定义域名
+  # 3. 特殊应用 & 自定义域名
   - DOMAIN,services.googleapis.cn,Google
   - DOMAIN-SUFFIX,xn--ngstr-lra8j.com,Google
   - DOMAIN-SUFFIX,kurogames-global.com,选择节点
-  - DOMAIN-SUFFIX,aki-game.net,选择节点
+  - DOMAIN-KEYWORD,aki-game.net,选择节点
   - DOMAIN-SUFFIX,f95zone.to,美国节点
   - DOMAIN-SUFFIX,gelbooru.com,美国节点
   - DOMAIN-SUFFIX,hxcy.top,新加坡节点
   - DOMAIN-SUFFIX,hanime1.me,选择节点
-  - DOMAIN-SUFFIX,ci-en.dlsite.com,选择节点
-  - DOMAIN-SUFFIX,dlsite.com,日本节点
-  - DOMAIN-SUFFIX,cdn.steamusercontent.com,选择节点
+  - DOMAIN-KEYWORD,ci-en.dlsite.com,选择节点
+  - DOMAIN-KEYWORD,dlsite,日本节点
 
-  # 常用应用
+  # 4. 常用应用
   - RULE-SET,Google,Google
   - RULE-SET,GoogleFCM,Google
   - RULE-SET,Telegram,Telegram
@@ -546,28 +509,34 @@ rules:
   - RULE-SET,GitHub,选择节点
   - RULE-SET,Developer,选择节点
 
-  # 人工智能服务
+  # 5. AI / 开发服务
   - RULE-SET,OpenAI,AI 服务
   - RULE-SET,Anthropic,AI 服务
   - RULE-SET,AI,AI 服务
 
-  # 地理分类
-  - GEOSITE,STEAM@CN,DIRECT
-  - GEOSITE,BILIBILI,DIRECT
-  - GEOSITE,APPLE,DIRECT
+  # 6. GeoSite 规则
+  - GEOSITE,GOOGLE,Google
+  - GEOSITE,TELEGRAM,Telegram
+  - GEOSITE,YOUTUBE,YouTube
+  - GEOSITE,GFW,选择节点
   - GEOSITE,MICROSOFT@CN,DIRECT
   - GEOSITE,MICROSOFT,DIRECT
-  - GEOSITE,GFW,选择节点
+  - GEOSITE,APPLE,DIRECT
+  - GEOSITE,BILIBILI,DIRECT
+  - GEOSITE,STEAM@CN,DIRECT
   - GEOSITE,GEOLOCATION-!CN,选择节点
   - GEOSITE,CN,DIRECT
 
-  # 需代理域名兜底
+  # 7. 域名总表兜底
   - RULE-SET,Proxy,选择节点
 
-  # 地址库兜底
+  # 8. GeoIP 兜底
   - GEOIP,CN,DIRECT,no-resolve
   - GEOIP,GOOGLE,Google,no-resolve
   - GEOIP,TELEGRAM,Telegram,no-resolve
 
-  # 最终兜底
+  # 9. 拦截 UDP/443（QUIC）
+  - AND,((NETWORK,UDP),(DST-PORT,443)),REJECT
+
+  # 10. 最终兜底
   - MATCH,选择节点
